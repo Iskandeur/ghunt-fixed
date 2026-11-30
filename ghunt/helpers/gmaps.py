@@ -67,11 +67,12 @@ def _debug_dump(req: httpx.Response, reason: str):
     import os
     if not os.environ.get("GHUNT_DEBUG"):
         return
-    gb.rc.print(f"\\[debug] Maps: {reason}", style="italic bright_black")
-    gb.rc.print(f"\\[debug] HTTP {req.status_code} | Location: {req.headers.get('Location', '-')} | "
+    # markup=False: the response is untrusted text, Rich must not parse "[...]" in it as tags.
+    gb.rc.print(f"[debug] Maps: {reason}", style="italic bright_black", markup=False)
+    gb.rc.print(f"[debug] HTTP {req.status_code} | Location: {req.headers.get('Location', '-')} | "
                 f"Content-Type: {req.headers.get('Content-Type', '-')} | {len(req.content)} bytes",
-                style="italic bright_black")
-    gb.rc.print(f"\\[debug] Body: {req.text[:500]!r}", style="italic bright_black")
+                style="italic bright_black", markup=False)
+    gb.rc.print(f"[debug] Body: {req.text[:500]!r}", style="italic bright_black", markup=False)
 
 def _parse_xssi_json(text: str):
     """Google prefixes JSON with )]}' (XSSI guard). Strip it safely instead of a blind [5:]."""
