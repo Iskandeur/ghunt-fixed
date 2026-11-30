@@ -45,20 +45,98 @@ def get_datetime(datepublished: str):
 
     return (datetime.today() - delta).replace(microsecond=0, second=0)
 
+MAPS_STATS_URL = "https://www.google.com/locationhistory/preview/mas"
+
+# A browser-like UA + a pre-accepted consent cookie. Without them Google
+# increasingly answers this endpoint with a 302 to consent.google.com (or an
+# empty 204/400), which has no body and used to crash json.loads().
+MAPS_HEADERS = {
+    **gb.config.headers,
+    "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+    "Accept": "*/*",
+    "Accept-Language": "en-US,en;q=0.9",
+    "Referer": "https://www.google.com/maps/",
+}
+MAPS_COOKIES = {
+    "CONSENT": "YES+cb",
+    "SOCS": "CAESEwgDEgk0ODE3Nzk3MjQaAmVuIAEaBgiA_LyaBg",
+}
+
+def _debug_dump(req: httpx.Response, reason: str):
+    """Print the raw response when GHUNT_DEBUG is set, to help adapt to Google changes."""
+    import os
+    if not os.environ.get("GHUNT_DEBUG"):
+        return
+    gb.rc.print(f"\\[debug] Maps: {reason}", style="italic bright_black")
+    gb.rc.print(f"\\[debug] HTTP {req.status_code} | Location: {req.headers.get('Location', '-')} | "
+                f"Content-Type: {req.headers.get('Content-Type', '-')} | {len(req.content)} bytes",
+                style="italic bright_black")
+    gb.rc.print(f"\\[debug] Body: {req.text[:500]!r}", style="italic bright_black")
+
+def _parse_xssi_json(text: str):
+    """Google prefixes JSON with )]}' (XSSI guard). Strip it safely instead of a blind [5:]."""
+    text = text.lstrip()
+    if text.startswith(")]}'"):
+        text = text[4:]
+    text = text.lstrip()
+    if not text:
+        raise ValueError("empty body")
+    return json.loads(text)
+
 async def get_reviews(as_client: httpx.AsyncClient, gaia_id: str) -> Tuple[str, Dict[str, int]]:
     """Extracts the target's statistics, reviews and photos."""
     stats = {}
 
     print("Getting statistics")
-    req = await as_client.get(f"https://www.google.com/locationhistory/preview/mas?authuser=0&hl=en&gl=us&pb={gb.config.templates['gmaps_pb']['stats'].format(gaia_id)}")
-    if req.status_code == 302 and req.headers["Location"].startswith("https://www.google.com/sorry/index"):
+    # pb is kept verbatim in the URL: httpx `params=` would re-encode its "!" separators.
+    req = await as_client.get(
+        f"{MAPS_STATS_URL}?authuser=0&hl=en&gl=us&pb={gb.config.templates['gmaps_pb']['stats'].format(gaia_id)}",
+        headers=MAPS_HEADERS,
+        cookies=MAPS_COOKIES,
+    )
+
+    # Redirects: rate-limit ("sorry") page, consent wall, or anything else.
+    if req.is_redirect:
+        location = req.headers.get("Location", "")
+        _debug_dump(req, "redirect")
+        if "/sorry/" in location:
+            return "failed", stats
+        if "consent." in location:
+            return "consent", stats
+        return "unexpected", stats
+
+    if req.status_code == 429:
+        _debug_dump(req, "rate limited")
         return "failed", stats
 
-    data = json.loads(req.text[5:])
-    if not data[16][8]:
+    if req.status_code != 200:
+        _debug_dump(req, "non-200 status")
+        return "unexpected", stats
+
+    try:
+        data = _parse_xssi_json(req.text)
+    except ValueError:  # json.JSONDecodeError is a subclass of ValueError
+        _debug_dump(req, "body is not JSON")
+        if "/sorry/" in req.text or "unusual traffic" in req.text:
+            return "failed", stats
+        return "unexpected", stats
+
+    # Navigate defensively: Google reshuffles these nested arrays regularly.
+    try:
+        sections = data[16][8]
+    except (IndexError, TypeError, KeyError):
+        _debug_dump(req, "JSON layout changed (data[16][8] missing)")
+        return "unexpected", stats
+    if not sections:
         return "empty", stats
-    stats = {sec[6]:sec[7] for sec in data[16][8][0]}
-    total_reviews = stats["Reviews"] + stats["Ratings"] + stats["Photos"]
+
+    try:
+        stats = {sec[6]: sec[7] for sec in sections[0] if len(sec) > 7}
+    except (IndexError, TypeError):
+        _debug_dump(req, "JSON layout changed (stats sections)")
+        return "unexpected", {}
+
+    total_reviews = sum(v for v in (stats.get(k) for k in ("Reviews", "Ratings", "Photos")) if isinstance(v, int))
     if not total_reviews:
         return "empty", stats
 
@@ -313,6 +391,16 @@ def output(err: str, stats: Dict[str, int], gaia_id: str):
     
     elif err == "empty":
         print("\n[-] No reviews, ratings or photos found.")
+        return
+
+    elif err == "consent":
+        print("\n[-] Google redirected the Maps request to its consent page. Try again later or from another IP.")
+        print("    (set GHUNT_DEBUG=1 to see the raw response)")
+        return
+
+    elif err == "unexpected":
+        print("\n[-] Google returned an unexpected Maps response (endpoint or format probably changed).")
+        print("    Run again with GHUNT_DEBUG=1 to see the raw response.")
         return
 
     print("\n[Statistics]")
