@@ -166,6 +166,7 @@ ghunt login
 The original extension (options [3] and [4]) still works with ghunt-fixed. A maintained Manifest V3
 replacement, [ghunt-fixed Companion](https://github.com/Iskandeur/ghunt-fixed-companion), always
 fetches a fresh token and never caches it; it uses the same options [3] and [4].
+On Firefox, [install it from Mozilla Add-ons](https://addons.mozilla.org/addon/ghunt-fixed-companion/).
 
 Use a secondary Google account if you can: GHunt makes automated requests with this session.
 
