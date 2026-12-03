@@ -117,7 +117,13 @@ class PeoplePaHttp(GAPI):
         if not data:
             return False, person
         
-        person_data = list(data["people"].values())[0]
+        people = data.get("people")
+        if not people:
+            # Google answered without a "people" key (error payload, unknown
+            # account, changed format): report "not found" instead of a KeyError.
+            return False, person
+
+        person_data = list(people.values())[0]
         await person._scrape(as_client, person_data)
 
         return True, person
