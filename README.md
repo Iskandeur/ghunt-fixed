@@ -46,10 +46,30 @@
 >   plain `pip install pipx` fails with `externally-managed-environment` (PEP 668, the default on
 >   current Ubuntu/Debian) — see the Installation section below.
 >
-> Still licensed under AGPLv3, same as upstream — see [LICENSE.md](LICENSE.md). This fork stays
+> Still licensed under AGPLv3, same as upstream — see [LICENSE](LICENSE). This fork stays
 > open under the same license; see [github.com/Iskandeur/ghunt-fixed](https://github.com/Iskandeur/ghunt-fixed)
 > for the source, and `git fetch upstream` (remote already points at `mxrch/GHunt`) to pull in
 > anything new upstream ships later.
+
+<br>
+
+## 🩹 Errors this fork fixes (GHunt crashes, searchable)
+
+If `pip install ghunt` (the official 2.3.4 release) crashes with one of these, `ghunt-fixed` is the
+drop-in replacement. Install it with the one-liner in the Installation section below; the command is still `ghunt`.
+
+| You see | Cause | Status in ghunt-fixed |
+|---|---|---|
+| `KeyError: 'container'` on `ghunt email` / `ghunt gaia` (`ghunt/parsers/people.py`) | Google's People API sometimes omits `metadata.container` | fixed for every field (upstream [#591](https://github.com/mxrch/GHunt/issues/591), [#605](https://github.com/mxrch/GHunt/issues/605)) |
+| `KeyError: 'people'` (`ghunt/apis/peoplepa.py`) | Google answered without a `people` key | reported as "not found", fixed in 2.3.4+fixed.5 (upstream [#513](https://github.com/mxrch/GHunt/issues/513)) |
+| `ghunt.errors.GHuntAndroidMasterAuthError`, `Expected "Token" in the response of the Android Master Authentication`, `Error=BadAuthentication`, `ghunt login` 403 | the single-use `oauth_token` was already used (the old Companion extension keeps resending it) | stale tokens are detected, with `ghunt login --browser` for a fresh one (upstream [#537](https://github.com/mxrch/GHunt/issues/537)) |
+| `json.decoder.JSONDecodeError` while reading Maps stats / reviews | Google answered with a consent or "sorry" page | readable message instead of a traceback (2.3.4+fixed.4) |
+| crash when the profile has no photo or cover photo (upstream [#608](https://github.com/mxrch/GHunt/issues/608)) | missing URL in the People response | treated as the default photo (2.3.4+fixed.5) |
+| `AttributeError: 'NoneType' object has no attribute 'strftime'` on `ghunt gaia` | profile without a last-edit date | line skipped (2.3.4+fixed.5) |
+| GHunt Companion is gone from the Chrome Web Store | Manifest V2 extension | `ghunt login` works without it; [Firefox build on Mozilla Add-ons](https://addons.mozilla.org/addon/ghunt-fixed-companion/) |
+
+Not covered: anything that needs Google to change its side (a lookup can still return nothing for a
+private account). Tested on simulated Google responses (`tests/`), not against Google itself.
 
 <br>
 
