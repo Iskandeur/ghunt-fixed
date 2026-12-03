@@ -1,0 +1,17 @@
+# ghunt-fixed
+
+> Maintained fork of GHunt (Google account OSINT: `ghunt email`, `ghunt gaia`, `ghunt drive`). Drop-in replacement for the official PyPI `ghunt` 2.3.4, which crashes with `KeyError: 'container'`, `KeyError: 'people'`, `GHuntAndroidMasterAuthError` and `ghunt login` 403. Same `ghunt` command, AGPL-3.0.
+
+Install: `pipx install git+https://github.com/Iskandeur/ghunt-fixed.git`
+
+## Docs
+
+- [README: errors this fork fixes](https://github.com/Iskandeur/ghunt-fixed#-errors-this-fork-fixes-ghunt-crashes-searchable): error text, cause, status
+- [README: login without the browser extension](https://github.com/Iskandeur/ghunt-fixed#login): fresh oauth_token, `ghunt login --browser`
+- [README: automation / LLM usage](https://github.com/Iskandeur/ghunt-fixed#-automation--scripts--llm-usage-ghunt-fixed-addition): `--json -`, `login --check`, non-interactive login
+- [AGENTS.md](https://github.com/Iskandeur/ghunt-fixed/blob/master/AGENTS.md): short guide for coding agents
+
+## Related
+
+- [ghunt-fixed Companion](https://github.com/Iskandeur/ghunt-fixed-companion): Manifest V3 login extension (Firefox build on Mozilla Add-ons)
+- Upstream: https://github.com/mxrch/GHunt
