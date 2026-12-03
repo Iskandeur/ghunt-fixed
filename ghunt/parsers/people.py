@@ -56,9 +56,13 @@ class PersonPhoto(Parser):
 
     async def _scrape(self, as_client: httpx.AsyncClient, photo_data: Dict[str, any], photo_type: str):
         if photo_type == "profile_photo":
-            self.url = photo_data.get("url")
-
-            self.isDefault, self.flathash = await is_default_profile_pic(as_client, self.url)
+            # An account without a custom photo may come back with no URL at all:
+            # that is the default photo, and there is nothing to download or hash.
+            self.url = photo_data.get("url") or ""
+            if self.url:
+                self.isDefault, self.flathash = await is_default_profile_pic(as_client, self.url)
+            else:
+                self.isDefault = True
             
         elif photo_type == "cover_photo":
             image_url = photo_data.get("imageUrl", "")
